@@ -43,7 +43,12 @@ def parse_pair(base: str, quote: str) -> tuple[str, str]:
 
 
 def serialize_rate(db: Session, latest: RateSnapshot) -> RateOut:
-    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    # 24 hours before this quote, not before the request: measured from now,
+    # a quote that had sat for nine hours was compared with one from 33 hours
+    # before it, and the "24-hour" change drifted with every read. Exported on
+    # 30 November 2026 nine hours after collection, USD/CNY read -0.02% where
+    # the published file, written moments after collection, said +0.12%.
+    since = aware(latest.captured_at) - timedelta(hours=24)
     previous = db.scalar(
         select(RateSnapshot.midpoint)
         .where(

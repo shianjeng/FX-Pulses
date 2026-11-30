@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
     env:
       FX_PROVIDER: alpha_vantage
       ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
@@ -140,5 +140,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public
+      # The deployment sometimes cannot see the artifact uploaded seconds
+      # before it ("Found 0 artifact(s)"): five times between 21 and 29
+      # November 2026, though the upload had succeeded each time. The round was
+      # already collected and saved to the data branch, but the published data
+      # stayed old until GitHub next started this workflow, 5 to 10.6 hours
+      # later. One more try after a pause publishes it now.
       - uses: actions/deploy-pages@v5
         id: deploy
+        continue-on-error: true
+      - name: Wait before deploying again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - uses: actions/deploy-pages@v5
+        id: deploy-again
+        if: steps.deploy.outcome == 'failure'

@@ -22,6 +22,13 @@ const files = {
     {rate: '0.21', institution: 'European Central Bank', reference_date: '2026-10-15'},
     {rate: '0.2', institution: 'Bank of Canada', reference_date: '2026-10-16'},
   ],
+  // Monday 30 November 2026 as published: the PBOC's fixing is the newest row.
+  '/official-rates/USD/SGD.json': [
+    {rate: '1.29515572', institution: "People's Bank of China", reference_date: '2026-11-30'},
+    {rate: '1.29025539', institution: 'Bank of Canada', reference_date: '2026-11-27'},
+    {rate: '1.28976910', institution: 'European Central Bank', reference_date: '2026-11-27'},
+    {rate: '1.2893', institution: 'Federal Reserve Board', reference_date: '2026-11-20'},
+  ],
 };
 // Coinbase's table: units per US dollar.
 const LIVE = {EUR: 0.9, JPY: 150, CNY: 7.1, KRW: 1400, GBP: 0.8, AUD: 1.5, CAD: 1.4, CHF: 0.9, HKD: 7.8, SGD: 1.3,
@@ -103,9 +110,15 @@ test('the watchlist\'s other currencies get a line each', async () => {
 test('without live rates a collected quote, then an official reference, answers', async () => {
   const w = worker({local: {liveRates: false}});
   assert.match((await w.type('100 usd jpy')).line, /^100\.00 USD ≈ <match>15,200 JPY<\/match> <dim>· 市场中间价<\/dim>/);
-  // The newest reference, named in the reader's language.
+  // Of two equally ranked references, the newer, named in the reader's language.
   assert.match((await w.type('1000 thb cny')).line, /≈ <match>200\.00 CNY<\/match> <dim>· 官方参考价 · 加拿大央行 · 2026-10-16<\/dim>/);
   assert.equal((await w.type('100 usd vnd')).line, '暂时没有 USD/VND 的汇率');
+});
+
+test('a Monday PBOC fixing does not displace Friday\'s references, as in the popup and the hover card', async () => {
+  const w = worker({local: {liveRates: false}});
+  // The Bank of Canada's 1.29025539, not the newer PBOC 1.29515572 that "newest wins" took.
+  assert.match((await w.type('100 usd sgd')).line, /≈ <match>129\.03 SGD<\/match> <dim>· 官方参考价 · 加拿大央行 · 2026-11-27<\/dim>/);
 });
 
 test('what cannot be read says so, and nothing typed is echoed as markup', async () => {

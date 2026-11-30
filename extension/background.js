@@ -544,6 +544,24 @@ function omniboxQuery(text, prefs) {
   return {amount, from, to};
 }
 
+/* The popup's preferredOfficial(), rule for rule, as hover.js has it too: rank
+   institutions by measured accuracy and let freshness decide only among
+   references within four days of the newest. The address bar used to take the
+   newest, which on a Monday is the People's Bank of China's fixing while every
+   other bank still shows Friday: on 30 November 2026 that put 100 USD at
+   129.52 SGD here and 129.03 SGD in the popup. See popup.js for the numbers
+   behind the ranking. */
+const FX_OFFICIAL_RANK = {"Bank of Canada": 0, "European Central Bank": 0, "People's Bank of China": 1, "Bank of Japan": 1, "Federal Reserve Board": 2};
+function preferredOfficial(rows) {
+  const day = row => Date.parse(`${row?.reference_date}T00:00:00Z`);
+  const valid = (Array.isArray(rows) ? rows : []).filter(row => Number(row?.rate) > 0 && Number.isFinite(day(row)));
+  if (!valid.length) return null;
+  const newest = Math.max(...valid.map(day));
+  const rank = row => row.via_currency ? 9 : FX_OFFICIAL_RANK[row.institution] ?? 5;
+  return valid.filter(row => newest - day(row) <= 4 * 86400000)
+    .sort((a, b) => rank(a) - rank(b) || day(b) - day(a))[0];
+}
+
 // The best rate the worker holds: live, then a collected quote, then an official reference.
 async function rateBetween(from, to) {
   if (from === to) return {value: 1, label: t("converterSameCurrency")};
@@ -553,9 +571,7 @@ async function rateBetween(from, to) {
   const direct = rates.find(rate => rate.base_currency === from && rate.quote_currency === to);
   const reverse = rates.find(rate => rate.base_currency === to && rate.quote_currency === from);
   if (direct || reverse) return {value: direct ? Number(direct.midpoint) : 1 / Number(reverse.midpoint), label: t("omniboxMarket")};
-  const rows = await apiRequest(`/official-rates/${from}/${to}`).catch(() => []);
-  const best = (Array.isArray(rows) ? rows : []).filter(row => Number(row?.rate) > 0)
-    .sort((a, b) => String(b.reference_date).localeCompare(String(a.reference_date)))[0];
+  const best = preferredOfficial(await apiRequest(`/official-rates/${from}/${to}`).catch(() => []));
   if (!best) return null;
   const name = String(best.institution).split(" + ").map(part => FX_INSTITUTIONS[part] ? t(FX_INSTITUTIONS[part]) : part).join(" + ");
   return {value: Number(best.rate), label: t("omniboxOfficial", name, best.reference_date)};
