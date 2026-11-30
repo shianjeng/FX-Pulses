@@ -20,6 +20,35 @@ def test_midpoint_and_spread_are_auditable(client: TestClient):
         assert Decimal(quote["spread"]) == ask - bid
 
 
+def test_change_is_measured_from_the_quote_not_from_the_request():
+    """The 24-hour change compares a quote with the one 24 hours before it,
+    however long ago the quote was collected."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.database import SessionLocal
+    from app.main import app
+    from app.models import RateSnapshot
+
+    # Collected nine hours before it is read.
+    latest_at = datetime.now(timezone.utc) - timedelta(hours=9)
+    points = [
+        (latest_at - timedelta(hours=24), "6.60"),  # 24 hours before the quote
+        (latest_at - timedelta(hours=16), "7.00"),  # 25 hours before the request
+        (latest_at, "6.66"),
+    ]
+    provider = get_settings().fx_provider
+    with SessionLocal() as db:
+        for at, mid in points:
+            value = Decimal(mid)
+            db.add(RateSnapshot(base_currency="USD", quote_currency="CNY", bid=value, ask=value,
+                                midpoint=value, provider=provider, captured_at=at))
+        db.commit()
+    with TestClient(app) as test_client:
+        quote = test_client.get("/api/v1/rates/USD/CNY").json()
+    # (6.66 - 6.60) / 6.60, not (6.66 - 7.00) / 7.00 = -4.8571%.
+    assert quote["change_percent"] == "0.9091"
+
+
 def test_pair_and_history_endpoints(client: TestClient):
     pair = client.get("/api/v1/rates/USD/CNY")
     history = client.get("/api/v1/rates/USD/CNY/history?days=7")

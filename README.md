@@ -7,13 +7,13 @@
 
   A privacy-friendly extension for Chrome, Edge and Firefox that works out of the box: rates come from a free static backend on GitHub Pages, or from your own FastAPI server.
 
-  [What's New](#whats-new-in-2121) · [Quick Start](#quick-start) · [Features](#features) · [Data Sources](#data-sources) · [API](#api) · [中文简介](#中文简介)
+  [What's New](#whats-new-in-2122) · [Quick Start](#quick-start) · [Features](#features) · [Data Sources](#data-sources) · [API](#api) · [中文简介](#中文简介)
 
   <p>
     <a href="https://github.com/shianjeng/FX-Pulses/actions/workflows/ci.yml"><img src="https://github.com/shianjeng/FX-Pulses/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-    <img src="https://img.shields.io/badge/version-2.12.1-36D9A0" alt="Version 2.12.1" />
+    <img src="https://img.shields.io/badge/version-2.12.2-36D9A0" alt="Version 2.12.2" />
     <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12" />
-    <img src="https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white" alt="FastAPI 0.162" />
+    <img src="https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white" alt="FastAPI 0.165" />
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
     <img src="https://img.shields.io/badge/Firefox-140%2B-FF7139?logo=firefoxbrowser&logoColor=white" alt="Firefox 140+" />
     <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
@@ -30,6 +30,15 @@ FX Pulse brings a compact exchange-rate dashboard and webpage hover converter in
 The extension and hover converter share the same backend, one-minute cache, watchlist, target currency, and language preference. No Tampermonkey script is required. The optional 2.5.0 userscript also reads quotes through the extension; it no longer requests ER-API or Frankfurter or keeps a separate persistent quote cache.
 
 > **Market midpoint** = `(bid + ask) / 2`. It is not a bank settlement rate, card-network rate, or central-bank fixing.
+
+## What's new in 2.12.2
+
+Maintenance release with three fixes.
+
+- **Publishing retries a failed deployment.** Five times between 21 and 29 November 2026, GitHub Pages' deployment could not find the files uploaded seconds earlier ("Found 0 artifact(s)"), although the upload had succeeded. Each round had already been collected and saved, but the published data stayed old until GitHub next started the job, 5 to 10.6 hours later. A failed deployment is now tried once more after 45 seconds.
+- **Fix: the address bar picked the newest official reference.** Since 2.8.4 the popup and the hover card choose an official rate by measured accuracy, so a Monday fixing from the People's Bank of China does not push aside Friday's Bank of Canada and ECB references. The `fx` address-bar conversion, added later in 2.10.0, still took the newest. On Monday 30 November it gave 100 USD as 129.52 SGD while the popup said 129.03 (0.38% apart; 0.44% for THB). It now uses the same rule, and a test runs the address bar through the case. With live rates on, the default, the address bar never reaches official references for these currencies.
+- **Fix: the 24-hour change was measured from the time of reading.** The backend compared a quote with the last one at least 24 hours before *now*, not 24 hours before the quote. The published files are written moments after a collection, so they were right, but a pair skipped or missed in a round, or any quote read from your own server later on, was compared over a longer and longer window: read nine hours after collection, USD/CNY's +0.12% came out as −0.02%. The change is now measured from the quote's own time.
+- **Dependencies.** FastAPI 0.165, SQLAlchemy 2.1.9, psycopg 3.3.9, pydantic-settings 2.16.3, pytest-asyncio 1.5, httpx2 2.16.2, Ruff 0.17.6, ESLint 10.15 and jsdom 31, each out for at least a week. ESLint 10.15 moves to minimatch 11, which clears the moderate `npm audit` advisory that had been waiting on it since 2.11.1.
 
 ## What's new in 2.12.1
 
@@ -313,7 +322,7 @@ Then open the extension's settings page and enter `http://localhost:8000/api/v1`
 
 ### 3. Upgrading
 
-**From any 2.x**: reload the extension in `chrome://extensions` and verify version **2.12.1**. If you come from before 2.8 and never changed the backend address, the extension now reads the public backend and you can stop a local stack you ran only for it. If you saved your own address, nothing changes.
+**From any 2.x**: reload the extension in `chrome://extensions` and verify version **2.12.2**. If you come from before 2.8 and never changed the backend address, the extension now reads the public backend and you can stop a local stack you ran only for it. If you saved your own address, nothing changes.
 
 **Self-hosted, from 2.6.x** no database migration is needed. Pull, rebuild, and reload the extension:
 
@@ -322,7 +331,7 @@ git pull
 docker compose up -d --build
 ```
 
-Reload the extension in `chrome://extensions` and verify version **2.12.1**. Since 2.7.0 the popup opens in the simple view; choose **Show details** once to bring back the full layout. The choice is remembered.
+Reload the extension in `chrome://extensions` and verify version **2.12.2**. Since 2.7.0 the popup opens in the simple view; choose **Show details** once to bring back the full layout. The choice is remembered.
 
 **From 2.5.0**, the notes below also apply. The 2.6.0 compatibility patch is based on commit `5816065` (including PR #14). It preserves the opt-in userscript bridge, per-source health checks, triangulated official rates, stale-source labels, and saved unavailable currencies.
 
@@ -333,7 +342,7 @@ docker compose up -d --build --force-recreate
 docker compose logs --tail=100 collector
 ```
 
-Reload the extension in `chrome://extensions`, verify version **2.12.1**, then refresh open webpages. The optional Tampermonkey interface remains compatible with `userscript/fx-pulse-hover.user.js` version 2.5.0. Enable hover, approve website access, and opt in to userscript compatibility in extension settings. Without the bridge, the userscript reports unavailable data instead of contacting another provider.
+Reload the extension in `chrome://extensions`, verify version **2.12.2**, then refresh open webpages. The optional Tampermonkey interface remains compatible with `userscript/fx-pulse-hover.user.js` version 2.5.0. Enable hover, approve website access, and opt in to userscript compatibility in extension settings. Without the bridge, the userscript reports unavailable data instead of contacting another provider.
 
 Confirm that `/health` reports `"provider": "alpha_vantage"`. Its `collector` array carries one heartbeat per configured official source, so a source that quietly stopped publishing surfaces instead of hiding behind the ones that still work. Initial collection may take time; existing demo observations remain marked as mock until replaced. The userscript keeps separate appearance, target-currency and calibration preferences; only the data service is shared.
 
@@ -572,6 +581,8 @@ Firefox 用户（需要 Firefox 140 或以上）：火狐版用同一套文件�
 项目会明确区分 Alpha Vantage 市场买卖价、市场中间价，以及欧洲央行、加拿大央行、美联储、日本银行和中国人民银行发布的官方参考价。自选列表、目标价、语言和网页权限只保存在浏览器本地；API Key 始终保留在后端。
 
 同一币对有多家央行报价时，2.8.4 起按实测准确度挑选（加拿大央行、欧洲央行优先，其次人民银行、日本银行，最后是晚一周发布的美联储），日期只在最新报价前后四天内的来源之间起作用。此前按“日期最新”挑选，周一早上几乎总会选中人民银行的中间价，与市场偏差 0.3%～0.4%。
+
+2.12.2 为维护版本，修了三个问题。一是发布任务：11 月 21 日至 29 日之间，GitHub Pages 有 5 次部署时找不到几秒前刚上传成功的页面文件（"Found 0 artifact(s)"），数据其实已经采集并保存，但线上页面要等 GitHub 下次启动任务才更新，多旧了 5～10.6 小时；现在部署失败会在 45 秒后再试一次。二是地址栏 `fx` 换算选官方参考价时仍按“日期最新”挑选（2.8.4 已在弹窗和悬停卡片里改为按准确度挑选，地址栏是 2.10.0 才加的，沿用了旧规则），周一会选中人民银行中间价：11 月 30 日 100 美元在地址栏显示 129.52 新加坡元，弹窗显示 129.03，差 0.38%。现在三处用同一套规则，并加了测试。默认开启实时汇率时，地址栏不会用到这些官方价。三是 24 小时涨跌幅：后端拿报价和“现在往前 24 小时”的报价比，而不是“这条报价往前 24 小时”。线上文件是采集后立刻导出的，所以一直是对的；但某个币对这一轮没采到，或自建服务器上过一阵再读，比较窗口就会越拉越长——采集 9 小时后再导出，USD/CNY 的 +0.12% 会变成 −0.02%。现在按报价自身的时间计算。依赖方面升级到发布满一周的 FastAPI 0.165、SQLAlchemy 2.1.9、ESLint 10.15、jsdom 31 等；ESLint 10.15 改用 minimatch 11，自 2.11.1 起一直挂着的那条 npm audit 中危提示也随之消失。
 
 2.12.1 为维护版本，插件功能与 2.12.0 相同。走势图下面原来写着「约每 3 小时采集一次」，这是发布任务申请的频率，但 GitHub 实际按自己的节奏启动它：截至 2026 年 11 月 14 日的三周里平均每天只跑 4.7 次，相邻两次中位间隔 5.2 小时，最长 10.6 小时。现在这一行直接按屏幕上数据点的中位间隔计算，对当前区间是准确的，将来调度改善也会自动跟着变；其他四处承诺「3 小时」的文案改为「每隔几小时」。实时汇率开着时（默认），汇率和换算不受影响。另外 CI 的后端测试增加了 Python 3.13，依赖这次没有变动。
 
