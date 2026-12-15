@@ -91,6 +91,25 @@ def test_federal_reserve_normalizes_mixed_quote_directions():
     assert table.quote("USD", "AUD").rate == Decimal("1.40845070")
 
 
+def test_federal_reserve_reads_currency_from_identifier():
+    # The "Currency:" row no longer holding ISO codes must not empty the table.
+    payload = FED_PAYLOAD.replace(
+        '"Currency:","AUD","EUR","CNY","JPY"', '"Currency:","USD","USD","Yuan","Yen"'
+    )
+    table = FederalReserveProvider().parse(payload)
+    assert table.currencies == ["AUD", "CNY", "EUR", "JPY", "USD"]
+    assert table.quote("USD", "JPY").rate == Decimal("151.00000000")
+    assert table.quote("EUR", "USD").rate == Decimal("1.25000000")
+
+
+def test_federal_reserve_failure_names_the_header_it_saw():
+    payload = FED_PAYLOAD.replace("RXI$US_N.B.AL", "X1").replace("RXI$US_N.B.EU", "X2")
+    payload = payload.replace("RXI_N.B.CH", "X3").replace("RXI_N.B.JA", "X4")
+    payload = payload.replace('"AUD","EUR","CNY","JPY"', '"a","b","c","d"')
+    with pytest.raises(ProviderError, match="first columns"):
+        FederalReserveProvider().parse(payload)
+
+
 BOJ_PAYLOAD = {
     "STATUS": 200,
     "RESULTSET": [{

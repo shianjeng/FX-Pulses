@@ -220,6 +220,16 @@ class FederalReserveProvider:
         "&label=include&lastobs=10&layout=seriescolumn&rel=H10"
         "&series=60f32914ab61dfab590e0e470153e3ae&to=&type=package"
     )
+    # H.10 series identifiers end in a country code (RXI_N.B.JA, RXI$US_N.B.EU).
+    # Reading the currency from them, not from the "Currency:" row, means a
+    # change to that one header row cannot empty the whole table again.
+    country_currency = {
+        "AL": "AUD", "BZ": "BRL", "CA": "CAD", "CH": "CNY", "DN": "DKK", "EU": "EUR",
+        "HK": "HKD", "IN": "INR", "JA": "JPY", "KO": "KRW", "MA": "MYR", "MX": "MXN",
+        "NO": "NOK", "NZ": "NZD", "SD": "SEK", "SF": "ZAR", "SI": "SGD", "SL": "LKR",
+        "SZ": "CHF", "TA": "TWD", "TH": "THB", "UK": "GBP",
+    }
+    identifier_pattern = re.compile(r"RXI(?:\$US)?_N\.B\.([A-Z]{2})$")
 
     async def get_table(self) -> OfficialTable:
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
@@ -251,21 +261,37 @@ class FederalReserveProvider:
             reference_date, observations = max(usable, key=lambda item: item[0])
             values = {self.anchor_currency: Decimal("1")}
             for index, value in observations:
-                currency = currency_row[index]
-                if not re.fullmatch(r"[A-Z]{3}", currency):
+                identifier = identifier_row[index].strip()
+                currency = self._currency(currency_row[index], identifier)
+                if currency is None:
                     continue
                 # H.10 mixes USD-per-currency series (RXI$US...) with
                 # currency-per-USD series (RXI_N...). Normalize all to the latter.
-                identifier = identifier_row[index]
                 values[currency] = Decimal("1") / value if "RXI$US" in identifier else value
         except (StopIteration, IndexError, TypeError, ValueError, InvalidOperation) as exc:
             raise ProviderError("Federal Reserve response is malformed") from exc
         if len(values) < 2:
-            raise ProviderError("Federal Reserve response contains no usable rates")
+            # Say what the header rows held, so the CI log shows what changed upstream.
+            columns = zip(currency_row[1:4], identifier_row[1:4], strict=False)
+            seen = ", ".join(f"{cell!r}/{ident!r}" for cell, ident in columns)
+            raise ProviderError(
+                f"Federal Reserve response contains no usable rates (first columns: {seen})"[:240]
+            )
         return OfficialTable(
             self.institution, self.rate_type, self.anchor_currency, reference_date,
             datetime.now(timezone.utc), self.source_url, values,
         )
+
+    def _currency(self, cell: str, identifier: str) -> str | None:
+        # The identifier names the country for certain; the "Currency:" cell is
+        # the fallback for a country missing from the map above.
+        match = self.identifier_pattern.search(identifier)
+        if match and match.group(1) in self.country_currency:
+            return self.country_currency[match.group(1)]
+        code = cell.strip().upper()
+        if re.fullmatch(r"[A-Z]{3}", code) and code != self.anchor_currency:
+            return code
+        return None
 
 
 class BankOfJapanProvider:
